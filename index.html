@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wallpaper Wizard</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --accent-color: #ff3e6c;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+        header {
+            padding: 20px;
+            text-align: center;
+        }
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            background: linear-gradient(45deg, #ff3e6c, #2c73d2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .preview-container {
+            width: 85vw;
+            height: 60vh;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            background: #1e1e1e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        canvas {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            transition: filter 0.3s ease;
+        }
+        .placeholder-text {
+            color: #666;
+            text-align: center;
+            padding: 20px;
+        }
+        .controls {
+            width: 100%;
+            background: #1e1e1e;
+            padding: 20px;
+            border-top-left-radius: 25px;
+            border-top-right-radius: 25px;
+            box-sizing: border-box;
+        }
+        .filter-buttons {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 15px;
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+        }
+        /* Hide scrollbar for clean mobile look */
+        .filter-buttons::-webkit-scrollbar {
+            display: none;
+        }
+        button {
+            background: #2a2a2a;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 50px;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        button:active {
+            transform: scale(0.95);
+        }
+        button.active {
+            background: var(--accent-color);
+        }
+        .action-btns {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+        }
+        .action-btns label, .action-btns button {
+            flex: 1;
+            text-align: center;
+            background: #2c73d2;
+            padding: 15px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            display: block;
+        }
+        .action-btns label {
+            background: #2a2a2a;
+            border: 2px dashed #444;
+        }
+        input[type="file"] {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Wallpaper Generator</h1>
+    </header>
+
+    <div class="preview-container">
+        <div id="placeholder" class="placeholder-text">Tap "Upload Image" to start your design</div>
+        <canvas id="wallpaperCanvas"></canvas>
+    </div>
+
+    <div class="controls">
+        <div class="filter-buttons">
+            <button onclick="applyFilter('none', this)" class="active">Normal</button>
+            <button onclick="applyFilter('cyberpunk', this)">Cyberpunk</button>
+            <button onclick="applyFilter('noir', this)">Noir</button>
+            <button onclick="applyFilter('synthwave', this)">Synthwave</button>
+            <button onclick="applyFilter('cosmic', this)">Cosmic</button>
+            <button onclick="applyFilter('vintage', this)">Vintage</button>
+        </div>
+
+        <div class="action-btns">
+            <label for="upload-btn">Upload Image</label>
+            <input type="file" id="upload-btn" accept="image/*">
+            <button onclick="downloadWallpaper()" style="background: var(--accent-color);">Save</button>
+        </div>
+    </div>
+
+    <script>
+        const uploadBtn = document.getElementById('upload-btn');
+        const canvas = document.getElementById('wallpaperCanvas');
+        const ctx = canvas.getContext('2d');
+        const placeholder = document.getElementById('placeholder');
+        let originalImage = null;
+
+        // Handle image upload
+        uploadBtn.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    originalImage = img;
+                    placeholder.style.display = 'none';
+                    renderCanvas();
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Draw image onto canvas maintaining mobile portrait proportions
+        function renderCanvas() {
+            if (!originalImage) return;
+
+            // Set canvas size optimized for modern smartphone screens (approx 9:16 aspect ratio)
+            canvas.width = 1080;
+            canvas.height = 1920;
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Calculate cover sizing (like CSS background-size: cover)
+            const imgRatio = originalImage.width / originalImage.height;
+            const canvasRatio = canvas.width / canvas.height;
+            let drawWidth, drawHeight, x, y;
+
+            if (imgRatio > canvasRatio) {
+                drawHeight = canvas.height;
+                drawWidth = canvas.height * imgRatio;
+                x = (canvas.width - drawWidth) / 2;
+                y = 0;
+            } else {
+                drawWidth = canvas.width;
+                drawHeight = canvas.width / imgRatio;
+                x = 0;
+                y = (canvas.height - drawHeight) / 2;
+            }
+
+            ctx.drawImage(originalImage, x, y, drawWidth, drawHeight);
+        }
+
+        // Apply filters instantly using CSS context rules
+        function applyFilter(filterType, btnElement) {
+            if (!originalImage) return;
+
+            // Update active button state
+            document.querySelectorAll('.filter-buttons button').forEach(b => b.classList.remove('active'));
+            btnElement.classList.add('active');
+
+            // Map custom aesthetic names to CSS Canvas configurations
+            switch(filterType) {
+                case 'none':
+                    canvas.style.filter = 'none';
+                    break;
+                case 'cyberpunk':
+                    canvas.style.filter = 'contrast(1.4) hue-rotate(140deg) saturate(1.8)';
+                    break;
+                case 'noir':
+                    canvas.style.filter = 'grayscale(1) contrast(1.7) brightness(0.9)';
+                    break;
+                case 'synthwave':
+                    canvas.style.filter = 'hue-rotate(260deg) saturate(2) contrast(1.2)';
+                    break;
+                case 'cosmic':
+                    canvas.style.filter = 'invert(0.1) hue-rotate(45deg) saturate(1.5) brightness(1.1)';
+                    break;
+                case 'vintage':
+                    canvas.style.filter = 'sepia(0.6) contrast(0.9) brightness(1.05)';
+                    break;
+            }
+        }
+
+        // Save the image directly to your phone
+        function downloadWallpaper() {
+            if (!originalImage) return alert('Upload an image first!');
+            
+            // Create a temporary link to download the canvas output
+            const link = document.createElement('a');
+            link.download = 'my-cool-wallpaper.png';
+            
+            // To ensure the filter stays permanently baked into the downloaded file:
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            tempCtx.filter = canvas.style.filter;
+            tempCtx.drawImage(canvas, 0, 0);
+            
+            link.href = tempCanvas.toDataURL('image/png');
+            link.click();
+        }
+    </script>
+</body>
+</html>
